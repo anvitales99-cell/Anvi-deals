@@ -86,6 +86,20 @@ function card(d) {
   </li>`;
 }
 
+// Lower score = better match; -1 = no match. Numbers: exact, then starts with, then contains, then in the product name.
+function score(d, term) {
+  const n = String(d.n), title = d.title.toLowerCase();
+  if (/^\d+$/.test(term)) {
+    if (n === term) return 0;
+    if (n.startsWith(term)) return 1;
+    if (n.includes(term)) return 2;
+    return new RegExp('\\b' + term + '\\b').test(title) ? 3 : -1;
+  }
+  const words = term.split(/\s+/).filter(Boolean);
+  if (!words.every(w => title.includes(w))) return -1;
+  return title.startsWith(term) ? 4 : 5;
+}
+
 function render() {
   const raw = q.value.trim();
   // A pasted Instagram post link matches the deal posted there.
@@ -93,13 +107,16 @@ function render() {
   const term = raw.toLowerCase().replace(/^deal\s*/, '').replace(/^#/, '').trim();
   const list = post ? deals.filter(d => d.ig === post)
     : !term ? deals
-    : deals.filter(d => String(d.n) === term || d.title.toLowerCase().includes(term));
+    : deals.map((d, i) => ({ d, i, s: score(d, term) }))
+        .filter(x => x.s >= 0)
+        .sort((a, b) => a.s - b.s || a.i - b.i)
+        .map(x => x.d);
   grid.innerHTML = list.map(card).join('');
   grid.setAttribute('aria-busy', 'false');
   if (!deals.length) statusEl.textContent = 'No deals posted yet. Check back soon, or follow us on Telegram.';
   else if (!list.length && post) statusEl.textContent = "We couldn't find the deal for that post. Try the deal number from its caption.";
   else if (!list.length) statusEl.textContent = `No deal matches "${raw}". It may have ended. Try another number or word.`;
-  else statusEl.textContent = term ? `${list.length} deal${list.length > 1 ? 's' : ''} found.` : `${deals.length} recent deals, newest first.`;
+  else statusEl.textContent = term ? `${list.length} deal${list.length > 1 ? 's' : ''} found, best match first.` : `${deals.length} recent deals, newest first.`;
 }
 
 function focusHash() {
