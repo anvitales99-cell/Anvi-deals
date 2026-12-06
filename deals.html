@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Today's deals · Anvi Deals</title>
+<meta name="description" content="Every deal Anvi Deals has posted on Instagram, Telegram and Pinterest, with a link to shop each one.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="./" aria-label="Anvi Deals home">
+      <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M4 6h12l12 12-10 10L6 16z" fill="currentColor"/><circle cx="11" cy="11" r="2.4" fill="var(--sun)"/></svg>
+      <span>Anvi Deals</span>
+    </a>
+    <nav aria-label="Main">
+      <a href="deals.html" aria-current="page">Deals</a>
+      <a href="https://t.me/anvideals">Telegram</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="doc-head deals-head">
+    <div class="wrap">
+      <h1>Today's deals</h1>
+      <p>Saw a deal on Instagram? Every post has a deal number. Find it below and tap Shop on Amazon.</p>
+      <form class="find" role="search" onsubmit="return false">
+        <label for="q">Find a deal</label>
+        <input id="q" type="search" inputmode="search" autocomplete="off" placeholder="Deal number or product name">
+      </form>
+    </div>
+  </section>
+
+  <section class="deals wrap" aria-labelledby="list-title">
+    <h2 id="list-title" class="sr">Deals</h2>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+    <ul class="grid" id="grid" aria-busy="true">
+      <li class="card skel" aria-hidden="true"></li><li class="card skel" aria-hidden="true"></li><li class="card skel" aria-hidden="true"></li><li class="card skel" aria-hidden="true"></li>
+    </ul>
+    <p class="retry-wrap" id="retry-wrap" hidden><button class="btn" id="retry" type="button">Try again</button></p>
+  </section>
+
+  <section class="band disclose">
+    <div class="wrap">
+      <p>Prices change fast. Always check the price on Amazon before you buy. As an Amazon Associate we earn from qualifying purchases, at no extra cost to you. Some photos are AI-generated to show the product in use; check the real photos on the store page.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap bar">
+    <span>&copy; 2026 Anvi Deals</span>
+    <a href="privacy.html">Privacy policy</a>
+  </div>
+</footer>
+
+<script>
+const FEED = 'https://anvideals.duckdns.org/webhook/deals-feed';
+const grid = document.getElementById('grid');
+const statusEl = document.getElementById('status');
+const q = document.getElementById('q');
+const retryWrap = document.getElementById('retry-wrap');
+let deals = [];
+
+const inr = n => '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function card(d) {
+  const was = d.mrp && d.mrp > d.price ? `<s class="was"><span class="sr">Was </span>${inr(d.mrp)}</s>` : '';
+  const off = d.off > 0 ? `<span class="off">${d.off}% off</span>` : '';
+  return `<li class="card" id="deal-${d.n}">
+    <div class="pic"><img src="${esc(d.img)}" alt="" loading="lazy" width="400" height="400"></div>
+    <div class="body">
+      <span class="num">Deal #${d.n}</span>
+      <h3 class="name">${esc(d.title)}</h3>
+      <p class="price"><strong>${inr(d.price)}</strong>${was}${off}</p>
+      <a class="btn shop" href="${esc(d.link)}" target="_blank" rel="sponsored nofollow noopener">Shop<span class="long"> on Amazon</span><span class="sr"> (opens in a new tab)</span></a>
+    </div>
+  </li>`;
+}
+
+function render() {
+  const term = q.value.trim().toLowerCase().replace(/^#/, '');
+  const list = !term ? deals : deals.filter(d => String(d.n) === term || d.title.toLowerCase().includes(term));
+  grid.innerHTML = list.map(card).join('');
+  grid.setAttribute('aria-busy', 'false');
+  if (!deals.length) statusEl.textContent = 'No deals posted yet. Check back soon, or follow us on Telegram.';
+  else if (!list.length) statusEl.textContent = `No deal matches "${q.value.trim()}". It may have ended. Try another number or word.`;
+  else statusEl.textContent = term ? `${list.length} deal${list.length > 1 ? 's' : ''} found.` : `${deals.length} recent deals, newest first.`;
+}
+
+function focusHash() {
+  const m = location.hash.match(/^#(\d+)$/);
+  if (!m) return;
+  const el = document.getElementById('deal-' + m[1]);
+  if (el) { el.classList.add('hit'); el.scrollIntoView({ block: 'center' }); el.querySelector('.shop').focus({ preventScroll: true }); }
+}
+
+async function load() {
+  retryWrap.hidden = true;
+  statusEl.textContent = 'Loading deals…';
+  try {
+    const r = await fetch(FEED, { cache: 'no-cache' });
+    if (!r.ok) throw new Error(r.status);
+    deals = (await r.json()).deals || [];
+    render();
+    focusHash();
+  } catch (e) {
+    grid.innerHTML = '';
+    grid.setAttribute('aria-busy', 'false');
+    statusEl.textContent = 'Could not load deals right now. Check your connection and try again.';
+    retryWrap.hidden = false;
+  }
+}
+
+q.addEventListener('input', render);
+document.getElementById('retry').addEventListener('click', load);
+window.addEventListener('hashchange', focusHash);
+load();
+</script>
+</body>
+</html>
