@@ -94,6 +94,10 @@ const inr = n => '\u20B9' + Number(n).toLocaleString('en-IN', { maximumFractionD
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = link => /meesho\./.test(link) ? 'Meesho' : /myntra\./.test(link) ? 'Myntra' : /flipkart\./.test(link) ? 'Flipkart' : 'Amazon';
 
+// Amazon titles often glue the brand to the first word: "Van HeusenMen's", "TAGASHoodie". Fix the first join only.
+// shortcut: may split a real CamelCase brand like "OnePlus"; fix at the scraper if that shows up.
+const unglue = t => t.replace(/([A-Z]{2,})([A-Z][a-z])|([a-z]{2})([A-Z][a-z])/, (m, a, b, c, d) => a ? a + ' ' + b : c + ' ' + d);
+
 function card(d) {
   const was = d.mrp && d.mrp > d.price ? `<s class="was"><span class="sr">Was </span>${inr(d.mrp)}</s>` : '';
   const off = d.off > 0 ? `<span class="off">${d.off}% off</span>` : '';
@@ -101,7 +105,7 @@ function card(d) {
     <div class="pic"><img src="${esc(d.img)}" alt="" loading="lazy" width="400" height="400"></div>
     <div class="body">
       <span class="num"><span class="sr">Deal </span>#${d.n}</span>
-      <h3 class="name">${esc(d.title)}</h3>
+      <h3 class="name">${esc(unglue(d.title))}</h3>
       <p class="price"><strong>${inr(d.price)}</strong>${was}${off}</p>
       <a class="btn shop" href="${esc(d.link)}" target="_blank" rel="sponsored nofollow noopener">Shop<span class="long">&nbsp;on ${store(d.link)}</span><span class="sr"> (opens in a new tab)</span></a>
     </div>
