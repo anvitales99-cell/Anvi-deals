@@ -1,0 +1,88 @@
+/*
+VOICE   plain, friendly, trustworthy deal finder
+IDEA    a shop price tag
+PICTURE one big tilted tag in the hero
+COLOUR  marigold ground, warm ink, paper white
+TYPE    Archivo 800 titles, Archivo 400 body; sizes 44/24/17/14
+LAYOUT  text + tag hero, then calm stacked bands; spacing on an 8px scale
+*/
+:root{
+  color-scheme:light dark;
+  --sun:#ffc23d;
+  --ink:light-dark(#1f1a12,#f4efe4);
+  --paper:light-dark(#fffaf0,#17130d);
+  --muted:light-dark(#4d4537,#cfc6b4);
+  --line:light-dark(#e6dcc6,#3a3226);
+  --hero-ink:#1f1a12;
+  --focus:#1d5fd1;
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:80px}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 17px/1.6 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-weight:800;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}
+h2{font-size:24px;margin-bottom:24px}
+p{margin:0 0 16px;max-width:65ch}
+a{color:inherit}
+a:focus-visible,.btn:focus-visible{outline:3px solid var(--focus);outline-offset:3px;border-radius:4px}
+
+.wrap{max-width:1120px;margin:0 auto;padding:0 max(5vw,16px)}
+.skip{position:absolute;left:-999px;top:8px;background:var(--ink);color:var(--paper);padding:8px 16px;z-index:10}
+.skip:focus{left:16px}
+
+.top{position:sticky;top:0;z-index:5;background:var(--sun);color:var(--hero-ink);border-bottom:1px solid rgba(31,26,18,.15)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:64px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:20px;text-decoration:none}
+.brand svg{--sun:#fffaf0}
+nav{display:flex;gap:8px}
+nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;font-weight:600;text-decoration:none;border-radius:8px}
+nav a:hover{background:rgba(31,26,18,.08)}
+
+.hero{background:var(--sun);color:var(--hero-ink);padding:48px 0 64px}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:48px;align-items:center}
+.lede{font-size:17px;margin:24px 0 32px;color:#3b3427}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 24px;background:var(--hero-ink);color:#fffaf0;font-weight:600;text-decoration:none;border-radius:8px;transition:transform .2s cubic-bezier(.22,1,.36,1)}
+.btn:hover{transform:translateY(-2px)}
+.btn:active{transform:translateY(0)}
+.tag{margin:0}
+.tag svg{width:100%;height:auto;display:block;--ink:#1f1a12;--paper:#fffaf0}
+.tag text{font-family:Archivo,system-ui,sans-serif}
+
+.band{padding:64px 0;border-bottom:1px solid var(--line)}
+.steps{list-style:none;counter-reset:s;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px}
+.steps li{counter-increment:s;color:var(--muted)}
+.steps li::before{content:counter(s);display:grid;place-items:center;width:40px;height:40px;margin-bottom:16px;border-radius:50%;background:var(--sun);color:#1f1a12;font-weight:800}
+.steps strong{display:block;color:var(--ink);font-size:17px;margin-bottom:8px}
+
+.channels{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.channels li{display:grid;grid-template-columns:200px minmax(0,1fr);align-items:baseline;gap:16px;padding:16px 0;border-bottom:1px solid var(--line)}
+.ch{font-weight:800;font-size:20px}
+.note{color:var(--muted)}
+.disclose p{color:var(--muted)}
+
+.foot{padding:24px 0;font-size:14px;color:var(--muted)}
+.foot a{display:inline-flex;align-items:center;min-height:44px}
+
+/* privacy page */
+.doc-head{background:var(--sun);color:var(--hero-ink);padding:48px 0}
+.doc-head p{margin:16px 0 0;color:#3b3427}
+.doc{padding:48px 0 64px}
+.doc h2{font-size:24px;margin:40px 0 16px}
+.doc h2:first-child{margin-top:0}
+.doc ul{padding-left:24px;margin:0 0 16px;max-width:65ch}
+.doc li{margin-bottom:8px}
+.doc .toc{display:flex;flex-wrap:wrap;gap:0 16px;padding:0;margin:0 0 32px;list-style:none;font-size:14px}
+.toc a{display:inline-flex;min-height:44px;align-items:center}
+
+@media (max-width:760px){
+  .hero{padding:32px 0 48px}
+  .hero-grid{grid-template-columns:minmax(0,1fr);gap:32px}
+  .tag{max-width:360px}
+  .steps{grid-template-columns:minmax(0,1fr);gap:24px}
+  .band{padding:48px 0}
+  .channels li{grid-template-columns:minmax(0,1fr);gap:4px}
+}
