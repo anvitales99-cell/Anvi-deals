@@ -30,26 +30,43 @@
   <section class="doc-head deals-head">
     <div class="wrap">
       <h1>Today's deals</h1>
-      <p>Saw a deal on Instagram? Type the deal number from the caption, or paste the post link. Then tap Shop on Amazon.</p>
+      <p>Saw a deal on Instagram? Type the deal number from the caption, or paste the post link. Or browse by category.</p>
       <form class="find" role="search" onsubmit="return false">
-        <label for="q">Find a deal</label>
-        <input id="q" type="search" inputmode="search" autocomplete="off" placeholder="Deal number, product or Instagram link">
+        <div class="find-field">
+          <label for="q">Find a deal</label>
+          <input id="q" type="search" inputmode="search" autocomplete="off" placeholder="Deal # or product">
+        </div>
+        <div class="find-cat">
+          <label for="cat">Category</label>
+          <select id="cat"><option value="">All</option></select>
+        </div>
       </form>
     </div>
   </section>
 
-  <section class="deals wrap" aria-labelledby="list-title">
-    <h2 id="list-title" class="sr">Deals</h2>
-    <p class="status" id="status" role="status" aria-live="polite"></p>
-    <ul class="grid" id="grid" aria-busy="true">
-      <li class="card skel" aria-hidden="true"></li><li class="card skel" aria-hidden="true"></li><li class="card skel" aria-hidden="true"></li><li class="card skel" aria-hidden="true"></li>
-    </ul>
+  <div class="deals wrap">
+    <p class="status" id="status" role="status" aria-live="polite">Loading deals&hellip;</p>
+
+    <section id="folders-wrap" aria-labelledby="folders-title" hidden>
+      <h2 id="folders-title" class="sec-title">Categories</h2>
+      <ul class="folders" id="folders"></ul>
+    </section>
+
+    <section aria-labelledby="list-title">
+      <div class="list-head">
+        <h2 id="list-title" class="sec-title" tabindex="-1">Latest deals</h2>
+        <button class="back" id="back" type="button" hidden>All categories</button>
+      </div>
+      <ul class="grid" id="grid" aria-busy="true">
+        <li class="card skel" aria-hidden="true"></li><li class="card skel" aria-hidden="true"></li><li class="card skel" aria-hidden="true"></li><li class="card skel" aria-hidden="true"></li>
+      </ul>
+    </section>
     <p class="retry-wrap" id="retry-wrap" hidden><button class="btn" id="retry" type="button">Try again</button></p>
-  </section>
+  </div>
 
   <section class="band disclose">
     <div class="wrap">
-      <p>Prices change fast. Always check the price on Amazon before you buy. As an Amazon Associate we earn from qualifying purchases, at no extra cost to you. Some photos are AI-generated to show the product in use; check the real photos on the store page.</p>
+      <p>Prices change fast. Always check the price on the store page before you buy. As an Amazon Associate we earn from qualifying purchases, at no extra cost to you. Some photos are AI-generated to show the product in use; check the real photos on the store page.</p>
     </div>
   </section>
 </main>
@@ -63,14 +80,19 @@
 
 <script>
 const FEED = 'https://anvideals.duckdns.org/webhook/deals-feed';
-const grid = document.getElementById('grid');
-const statusEl = document.getElementById('status');
-const q = document.getElementById('q');
-const retryWrap = document.getElementById('retry-wrap');
+const CATS = [
+  ['women', "Women's fashion"], ['men', "Men's fashion"], ['kids', 'Kids'], ['footwear', 'Footwear'],
+  ['electronics', 'Electronics & gadgets'], ['kitchen', 'Kitchen'], ['home', 'Home & decor'],
+  ['beauty', 'Beauty & care'], ['other', 'More deals']
+];
+const LABEL = Object.fromEntries(CATS);
+const $ = id => document.getElementById(id);
+const grid = $('grid'), statusEl = $('status'), q = $('q'), sel = $('cat');
 let deals = [];
 
-const inr = n => '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+const inr = n => '\u20B9' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 0 });
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = link => /meesho\./.test(link) ? 'Meesho' : /myntra\./.test(link) ? 'Myntra' : /flipkart\./.test(link) ? 'Flipkart' : 'Amazon';
 
 function card(d) {
   const was = d.mrp && d.mrp > d.price ? `<s class="was"><span class="sr">Was </span>${inr(d.mrp)}</s>` : '';
@@ -81,9 +103,20 @@ function card(d) {
       <span class="num">Deal #${d.n}</span>
       <h3 class="name">${esc(d.title)}</h3>
       <p class="price"><strong>${inr(d.price)}</strong>${was}${off}</p>
-      <a class="btn shop" href="${esc(d.link)}" target="_blank" rel="sponsored nofollow noopener">Shop<span class="long">&nbsp;on Amazon</span><span class="sr"> (opens in a new tab)</span></a>
+      <a class="btn shop" href="${esc(d.link)}" target="_blank" rel="sponsored nofollow noopener">Shop<span class="long">&nbsp;on ${store(d.link)}</span><span class="sr"> (opens in a new tab)</span></a>
     </div>
   </li>`;
+}
+
+function folder(key, list) {
+  // 4+ deals: 2x2 collage; fewer: one big photo (a half-empty grid looks broken).
+  const pics = list.slice(0, list.length >= 4 ? 4 : 1).map(d => `<img src="${esc(d.img)}" alt="" loading="lazy" width="200" height="200">`).join('');
+  const n = list.length;
+  return `<li><button class="folder" type="button" data-cat="${key}">
+    <span class="folder-pics">${pics}</span>
+    <span class="folder-name">${esc(LABEL[key])}</span>
+    <span class="folder-count">${n} deal${n > 1 ? 's' : ''}</span>
+  </button></li>`;
 }
 
 // Lower score = better match; -1 = no match. Numbers: exact, then starts with, then contains, then in the product name.
@@ -96,55 +129,81 @@ function score(d, term) {
     return new RegExp('\\b' + term + '\\b').test(title) ? 3 : -1;
   }
   const words = term.split(/\s+/).filter(Boolean);
-  if (!words.every(w => title.includes(w))) return -1;
+  if (!words.every(w => title.includes(w) || (LABEL[d.cat] || '').toLowerCase().includes(w))) return -1;
   return title.startsWith(term) ? 4 : 5;
 }
 
 function render() {
   const raw = q.value.trim();
+  const cat = sel.value;
   // A pasted Instagram post link matches the deal posted there.
   const post = (raw.match(/instagram\.com\/(?:p|reel)\/([A-Za-z0-9_-]+)/i) || [])[1];
   const term = raw.toLowerCase().replace(/^deal\s*/, '').replace(/^#/, '').trim();
+  const pool = cat ? deals.filter(d => d.cat === cat) : deals;
   const list = post ? deals.filter(d => d.ig === post)
-    : !term ? deals
-    : deals.map((d, i) => ({ d, i, s: score(d, term) }))
-        .filter(x => x.s >= 0)
-        .sort((a, b) => a.s - b.s || a.i - b.i)
-        .map(x => x.d);
+    : !term ? pool
+    : pool.map((d, i) => ({ d, i, s: score(d, term) })).filter(x => x.s >= 0).sort((a, b) => a.s - b.s || a.i - b.i).map(x => x.d);
+
+  const browsing = !term && !post && !cat;
+  const groups = CATS.map(([k]) => [k, deals.filter(d => d.cat === k)]).filter(([, l]) => l.length);
+  $('folders-wrap').hidden = !browsing || !groups.length;
+  $('folders').innerHTML = browsing ? groups.map(([k, l]) => folder(k, l)).join('') : '';
+  $('list-title').textContent = (term || post) ? 'Results' : cat ? LABEL[cat] : 'Latest deals';
+  $('back').hidden = !cat;
+
   grid.innerHTML = list.map(card).join('');
   grid.setAttribute('aria-busy', 'false');
+  const where = cat ? ` in ${LABEL[cat]}` : '';
   if (!deals.length) statusEl.textContent = 'No deals posted yet. Check back soon, or follow us on Telegram.';
   else if (!list.length && post) statusEl.textContent = "We couldn't find the deal for that post. Try the deal number from its caption.";
-  else if (!list.length) statusEl.textContent = `No deal matches "${raw}". It may have ended. Try another number or word.`;
-  else statusEl.textContent = term ? `${list.length} deal${list.length > 1 ? 's' : ''} found, best match first.` : `${deals.length} recent deals, newest first.`;
+  else if (!list.length) statusEl.textContent = term ? `No deal matches "${raw}"${where}. Try another number or word.` : `No deals${where} right now.`;
+  else if (term || post) statusEl.textContent = `${list.length} deal${list.length > 1 ? 's' : ''} found${where}, best match first.`;
+  else statusEl.textContent = cat ? `${list.length} deal${list.length > 1 ? 's' : ''}, newest first.` : `${deals.length} recent deals in ${groups.length} categor${groups.length > 1 ? 'ies' : 'y'}.`;
+}
+
+function setCat(c) {
+  sel.value = c;
+  const u = new URL(location.href);
+  c ? u.searchParams.set('cat', c) : u.searchParams.delete('cat');
+  history.replaceState(null, '', u);
+  render();
 }
 
 function focusHash() {
   const m = location.hash.match(/^#(\d+)$/);
   if (!m) return;
-  const el = document.getElementById('deal-' + m[1]);
-  if (el) { el.classList.add('hit'); el.scrollIntoView({ block: 'center' }); el.querySelector('.shop').focus({ preventScroll: true }); }
+  q.value = m[1];
+  render();
+  const el = $('deal-' + m[1]);
+  if (el) { el.classList.add('hit'); el.scrollIntoView({ block: 'center' }); }
 }
 
 async function load() {
-  retryWrap.hidden = true;
-  statusEl.textContent = 'Loading deals…';
+  $('retry-wrap').hidden = true;
+  statusEl.textContent = 'Loading deals\u2026';
   try {
     const r = await fetch(FEED, { cache: 'no-cache' });
     if (!r.ok) throw new Error(r.status);
     deals = (await r.json()).deals || [];
+    const present = new Set(deals.map(d => d.cat));
+    sel.innerHTML = '<option value="">All</option>' + CATS.filter(([k]) => present.has(k)).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('');
+    const c = new URL(location.href).searchParams.get('cat');
+    sel.value = present.has(c) ? c : '';
     render();
     focusHash();
   } catch (e) {
     grid.innerHTML = '';
     grid.setAttribute('aria-busy', 'false');
     statusEl.textContent = 'Could not load deals right now. Check your connection and try again.';
-    retryWrap.hidden = false;
+    $('retry-wrap').hidden = false;
   }
 }
 
 q.addEventListener('input', render);
-document.getElementById('retry').addEventListener('click', load);
+sel.addEventListener('change', () => setCat(sel.value));
+$('back').addEventListener('click', () => { q.value = ''; setCat(''); $('folders-title').scrollIntoView({ block: 'start' }); });
+$('folders').addEventListener('click', e => { const b = e.target.closest('.folder'); if (b) { setCat(b.dataset.cat); $('list-title').focus({ preventScroll: true }); $('list-title').scrollIntoView({ block: 'start' }); } });
+$('retry').addEventListener('click', load);
 window.addEventListener('hashchange', focusHash);
 load();
 </script>
